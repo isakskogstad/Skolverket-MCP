@@ -2,16 +2,22 @@
  * Health check verktyg för att testa API-anslutningar
  */
 
-import { z } from 'zod';
 import { syllabusApi } from '../api/syllabus-client.js';
 import { schoolUnitsApi } from '../api/school-units-client.js';
 import { plannedEducationApi } from '../api/planned-education-client.js';
 import { config } from '../config.js';
 import { log } from '../logger.js';
 
-export const healthCheckSchema = z.object({
-  includeApiTests: z.boolean().optional().describe('Test actual API endpoints (default: true)'),
-});
+export const healthCheckSchema = {
+  includeApiTests: {
+    type: 'boolean',
+    description: 'Test actual API endpoints (default: true)',
+  },
+};
+
+export interface HealthCheckArgs {
+  includeApiTests?: boolean;
+}
 
 export interface HealthStatus {
   service: string;
@@ -37,7 +43,7 @@ export interface HealthCheckResult {
 /**
  * Kör health check på alla services
  */
-export async function healthCheck(args: z.infer<typeof healthCheckSchema>) {
+export async function healthCheck(args: HealthCheckArgs = {}) {
   const includeApiTests = args.includeApiTests ?? true;
   const results: HealthStatus[] = [];
   const recommendations: string[] = [];
