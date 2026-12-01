@@ -1,200 +1,70 @@
 /**
- * Health check verktyg för att testa API-anslutningar
+ * Diagnostic tool: checks that the three upstream APIs answer.
  */
 
-import { z } from 'zod';
-import { syllabusApi } from '../api/syllabus-client.js';
-import { schoolUnitsApi } from '../api/school-units-client.js';
-import { plannedEducationApi } from '../api/planned-education-client.js';
-import { config } from '../config.js';
-import { log } from '../logger.js';
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { SERVER_VERSION } from "../config.js";
+import { plannedEducations } from "./planned-educations.js";
+import { registry } from "./school-registry.js";
+import { defineTool } from "./shared.js";
+import { syllabus } from "./syllabus.js";
 
-export const healthCheckSchema = z.object({
-  includeApiTests: z.boolean().optional().describe('Test actual API endpoints (default: true)'),
-});
+type Row = Record<string, any>;
 
-export interface HealthStatus {
-  service: string;
-  status: 'healthy' | 'degraded' | 'unhealthy';
-  latency?: number;
-  error?: string;
-  url?: string;
+async function probe(api: string, call: () => Promise<Row>) {
+  const started = Date.now();
+  try {
+    const info = await call();
+    const meta = (info?.metadata ?? info) as Row;
+    return {
+      api,
+      ok: true,
+      responseTimeMs: Date.now() - started,
+      apiVersion: meta?.apiVersion,
+      apiStatus: meta?.apiStatus,
+      apiReleased: meta?.apiReleased ?? undefined,
+    };
+  } catch (error) {
+    return {
+      api,
+      ok: false,
+      responseTimeMs: Date.now() - started,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
-export interface HealthCheckResult {
-  overall: 'healthy' | 'degraded' | 'unhealthy';
-  timestamp: string;
-  config: {
-    mockMode: boolean;
-    cacheEnabled: boolean;
-    maxRetries: number;
-    timeout: number;
-  };
-  services: HealthStatus[];
-  recommendations?: string[];
-}
-
-/**
- * Kör health check på alla services
- */
-export async function healthCheck(args: z.infer<typeof healthCheckSchema>) {
-  const includeApiTests = args.includeApiTests ?? true;
-  const results: HealthStatus[] = [];
-  const recommendations: string[] = [];
-
-  log.info('Running health check', { includeApiTests });
-
-  // Check config
-  results.push({
-    service: 'Configuration',
-    status: 'healthy',
-    url: undefined,
-  });
-
-  if (config.enableMockMode) {
-    recommendations.push('Mock mode is enabled - switch to real API calls for production');
-  }
-
-  if (!config.enableCache) {
-    recommendations.push('Cache is disabled - enabling it will improve performance');
-  }
-
-  // Test API endpoints if requested
-  if (includeApiTests) {
-    // Test Syllabus API
-    try {
-      const startTime = Date.now();
-      await syllabusApi.getApiInfo();
-      const latency = Date.now() - startTime;
-
-      results.push({
-        service: 'Syllabus API',
-        status: latency < 2000 ? 'healthy' : 'degraded',
-        latency,
-        url: config.syllabusApiBaseUrl,
-      });
-
-      if (latency > 2000) {
-        recommendations.push('Syllabus API response time is slow (>2s)');
-      }
-    } catch (error: any) {
-      results.push({
-        service: 'Syllabus API',
-        status: 'unhealthy',
-        error: error.message,
-        url: config.syllabusApiBaseUrl,
-      });
-
-      if (error.name === 'AuthenticationError') {
-        recommendations.push('Authentication failed - check if API key is required');
-      } else if (error.name === 'TransientError') {
-        recommendations.push('Temporary error - API may be experiencing issues');
-      } else {
-        recommendations.push('Cannot reach Syllabus API - check network and URL');
-      }
-    }
-
-    // Test School Units API
-    try {
-      const startTime = Date.now();
-      // Försök hämta en liten mängd data
-      await schoolUnitsApi.getAllSchoolUnits();
-      const latency = Date.now() - startTime;
-
-      results.push({
-        service: 'School Units API',
-        status: latency < 2000 ? 'healthy' : 'degraded',
-        latency,
-        url: config.schoolUnitsApiBaseUrl,
-      });
-
-      if (latency > 2000) {
-        recommendations.push('School Units API response time is slow (>2s)');
-      }
-    } catch (error: any) {
-      results.push({
-        service: 'School Units API',
-        status: 'unhealthy',
-        error: error.message,
-        url: config.schoolUnitsApiBaseUrl,
-      });
-
-      if (error.name === 'AuthenticationError') {
-        recommendations.push('Authentication failed for School Units API');
-      } else {
-        recommendations.push('Cannot reach School Units API - check network and URL');
-      }
-    }
-
-    // Test Planned Education API
-    try {
-      const startTime = Date.now();
-      await plannedEducationApi.getEducationAreas();
-      const latency = Date.now() - startTime;
-
-      results.push({
-        service: 'Planned Education API',
-        status: latency < 2000 ? 'healthy' : 'degraded',
-        latency,
-        url: config.plannedEducationApiBaseUrl,
-      });
-
-      if (latency > 2000) {
-        recommendations.push('Planned Education API response time is slow (>2s)');
-      }
-    } catch (error: any) {
-      results.push({
-        service: 'Planned Education API',
-        status: 'unhealthy',
-        error: error.message,
-        url: config.plannedEducationApiBaseUrl,
-      });
-
-      if (error.name === 'AuthenticationError') {
-        recommendations.push('Authentication failed for Planned Education API');
-      } else {
-        recommendations.push('Cannot reach Planned Education API - check network and URL');
-      }
-    }
-  }
-
-  // Determine overall status
-  const unhealthyCount = results.filter(r => r.status === 'unhealthy').length;
-  const degradedCount = results.filter(r => r.status === 'degraded').length;
-
-  let overall: 'healthy' | 'degraded' | 'unhealthy';
-  if (unhealthyCount > 0) {
-    overall = 'unhealthy';
-  } else if (degradedCount > 0) {
-    overall = 'degraded';
-  } else {
-    overall = 'healthy';
-  }
-
-  const result: HealthCheckResult = {
-    overall,
-    timestamp: new Date().toISOString(),
-    config: {
-      mockMode: config.enableMockMode,
-      cacheEnabled: config.enableCache,
-      maxRetries: config.maxRetries,
-      timeout: config.timeout,
+export function registerHealthTool(server: McpServer): void {
+  defineTool(
+    server,
+    "health_check",
+    {
+      title: "Kontrollera anslutningen",
+      description:
+        "Kontrollerar att Skolverkets tre API:er (Syllabus, Skolenhetsregistret, Planned Educations) svarar och visar deras version och svarstid. " +
+        "Använd vid felsökning när andra verktyg ger oväntade fel.",
+      input: {},
     },
-    services: results,
-  };
-
-  if (recommendations.length > 0) {
-    result.recommendations = recommendations;
-  }
-
-  log.info('Health check completed', { overall, unhealthyCount, degradedCount });
-
-  return {
-    content: [
-      {
-        type: 'text',
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+    async () => {
+      const apis = await Promise.all([
+        probe("Syllabus API (läroplaner)", () =>
+          syllabus("/api-info", undefined, 0),
+        ),
+        probe("Skolenhetsregistret", () => registry("/api-info", undefined, 0)),
+        probe("Planned Educations API", () =>
+          plannedEducations("/api-info", { cacheTtlMs: 0 }),
+        ),
+      ]);
+      return {
+        server: `skolverket-mcp ${SERVER_VERSION}`,
+        status: apis.every((api) => api.ok)
+          ? "ok"
+          : apis.some((api) => api.ok)
+            ? "degraded"
+            : "down",
+        checkedAt: new Date().toISOString(),
+        apis,
+      };
+    },
+  );
 }

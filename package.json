@@ -1,12 +1,12 @@
 {
   "name": "skolverket-mcp",
   "mcpName": "io.github.isakskogstad/skolverket-mcp",
-  "version": "2.7.0",
-  "description": "MCP server för alla Skolverkets öppna API:er - Läroplan API, Skolenhetsregistret och Planned Educations API",
+  "version": "3.0.0",
+  "description": "MCP-server för Skolverkets öppna API:er: läroplaner, kurser och program, skolor med statistik och skolenkät, gymnasie- och vuxenutbildningar samt Skolenhetsregistret",
   "main": "dist/index.js",
   "type": "module",
   "bin": {
-    "skolverket-mcp": "./dist/index.js"
+    "skolverket-mcp": "dist/index.js"
   },
   "files": [
     "dist",
@@ -16,16 +16,17 @@
     "server.json"
   ],
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
     "prepare": "npm run build",
     "start": "node dist/index.js",
-    "start:http": "node dist/http-server.js",
-    "start:streamable": "node dist/streamable-http-server.js",
-    "test": "vitest",
-    "lint": "tsc --noEmit",
-    "format": "prettier --check .",
-    "format:fix": "prettier --write ."
+    "start:http": "node dist/index.js --http",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "smoke": "node scripts/smoke.mjs",
+    "docs:tools": "node scripts/generate-tool-docs.mjs",
+    "inspect": "npx -y @modelcontextprotocol/inspector node dist/index.js"
   },
   "keywords": [
     "mcp",
@@ -44,11 +45,14 @@
     "komvux",
     "sfi",
     "model-context-protocol",
-    "anthropic",
     "claude",
     "chatgpt",
     "ai",
-    "llm"
+    "llm",
+    "codex",
+    "claude-code",
+    "skolenhetsregistret",
+    "gy25"
   ],
   "author": {
     "name": "Isak Skogstad",
@@ -65,26 +69,20 @@
     "url": "https://github.com/isakskogstad/Skolverket-MCP/issues"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.20.2",
-    "axios": "^1.7.9",
-    "axios-retry": "^4.5.0",
-    "cors": "^2.8.5",
-    "express": "^5.2.1",
-    "p-limit": "^7.2.0",
-    "uuid": "^13.0.0",
-    "winston": "^3.18.3",
-    "zod": "^3.24.1"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.5",
-    "@types/node": "^22.10.2",
-    "@types/uuid": "^10.0.0",
-    "@vitest/expect": "^4.0.14",
-    "typescript": "^5.7.2",
-    "vitest": "^4.0.14"
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20"
   }
 }

@@ -40,7 +40,7 @@ Klistra in relevanta loggar här
 - **OS:** [t.ex. macOS 14.0, Windows 11, Ubuntu 22.04]
 - **Node Version:** [t.ex. 18.17.0]
 - **MCP Client:** [t.ex. Claude Desktop, Claude Code, ChatGPT]
-- **Skolverket-MCP Version:** [t.ex. 2.1.0]
+- **Skolverket-MCP Version:** [t.ex. 3.0.0]
 - **Installation Method:** [Lokal (från källkod)]
 
 ## Ytterligare Kontext

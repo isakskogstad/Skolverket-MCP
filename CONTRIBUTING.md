@@ -1,267 +1,90 @@
-# Contributing to Skolverket-MCP
+# Bidra till Skolverket MCP
 
-Tack för ditt intresse att bidra till Skolverket-MCP! 🎉
+Tack för att du vill bidra! Felrapporter, förslag och pull requests är välkomna.
 
-Vi välkomnar alla typer av bidrag - från buggrapporter och dokumentationsförbättringar till nya funktioner och kodförbättringar.
+## Kom igång
 
-## 🌍 Language / Språk
-
-- **Code, commits, and documentation:** English
-- **Issues and discussions:** Swedish or English (both welcome!)
-- **README:** Swedish (med engelska technical terms)
-
-## 🚀 Snabbstart
-
-### 1. Fork och Klona
+Du behöver Node.js 20 eller senare.
 
 ```bash
-# Fork repot på GitHub, sedan:
-git clone https://github.com/ditt-användarnamn/Skolverket-MCP.git
+git clone https://github.com/isakskogstad/Skolverket-MCP.git
 cd Skolverket-MCP
-```
-
-### 2. Installera Dependencies
-
-```bash
 npm install
-```
-
-### 3. Bygg Projektet
-
-```bash
 npm run build
-```
-
-### 4. Testa Lokalt
-
-```bash
-# Kör MCP-servern lokalt
-node dist/index.js
-
-# Eller testa med Claude Code
-claude mcp add skolverket-dev node /absolut/sökväg/till/dist/index.js
-```
-
-## 📝 Typer av Bidrag
-
-### 🐛 Buggrapporter
-
-**Innan du rapporterar en bugg:**
-- Kolla [befintliga issues](https://github.com/isakskogstad/Skolverket-MCP/issues)
-- Testa med senaste versionen
-- Försök isolera problemet
-
-**När du skapar en issue:**
-- Använd en tydlig, beskrivande titel
-- Beskriv stegen för att reproducera buggen
-- Beskriv förväntat vs faktiskt resultat
-- Inkludera loggar, felmeddelanden, screenshots om relevant
-- Ange din miljö (OS, Node version, MCP client)
-
-### ✨ Feature Requests
-
-Vi älskar nya idéer! När du föreslår en feature:
-- Förklara **varför** denna feature behövs
-- Ge exempel på **hur** den skulle användas
-- Diskutera i [Discussions](https://github.com/isakskogstad/Skolverket-MCP/discussions) först för större features
-
-### 📚 Dokumentation
-
-Hjälp oss förbättra dokumentationen:
-- Rätta stavfel eller grammatiska fel
-- Förtydliga instruktioner
-- Lägg till exempel och use cases
-- Översätt till fler språk
-
-### 💻 Kodbidrag
-
-## 🔧 Development Workflow
-
-### 1. Skapa en Branch
-
-```bash
-git checkout -b feature/din-feature-namn
-# eller
-git checkout -b fix/bug-beskrivning
-```
-
-**Branch naming:**
-- `feature/` - Nya features
-- `fix/` - Buggfixar
-- `docs/` - Dokumentation
-- `refactor/` - Kod-refactoring
-- `test/` - Tester
-
-### 2. Gör Dina Ändringar
-
-**Kodstandard:**
-- Följ befintlig kodstil
-- Använd TypeScript för ny kod
-- Lägg till JSDoc-kommentarer för publika funktioner
-- Håll funktioner små och fokuserade
-
-**Testing:**
-```bash
-# Kör tester (när de finns)
 npm test
-
-# Type check
-npm run build
-
-# Test lokalt med MCP Inspector
-npx @modelcontextprotocol/inspector node dist/index.js
 ```
 
-### 3. Commit
+| Kommando | Vad det gör |
+| --- | --- |
+| `npm run build` | Kompilerar TypeScript till `dist/` |
+| `npm run dev` | Startar servern från källkoden och startar om vid ändringar |
+| `npm test` | Enhetstester, utan nätverk |
+| `npm run smoke` | Anropar alla verktyg mot Skolverkets riktiga API:er |
+| `npm run docs:tools` | Genererar om `docs/TOOLS.md` från koden |
+| `npm run inspect` | Öppnar servern i MCP Inspector |
 
-Följ [Conventional Commits](https://www.conventionalcommits.org/):
+## Så är koden uppbyggd
 
-```bash
-git commit -m "feat: lägg till nytt verktyg för att söka betygsstatistik"
-git commit -m "fix: rätta timeout-problem i API-anrop"
-git commit -m "docs: uppdatera installation instructions"
+```text
+src/
+  index.ts            startpunkt (stdio, eller --http)
+  http.ts             Streamable HTTP-transport
+  server.ts           bygger MCP-servern: verktyg, promptmallar, resurser
+  config.ts           inställningar från miljövariabler
+  http-client.ts      anrop till Skolverket: timeout, nya försök, cache
+  format.ts           gör om API-svar till kompakt text för språkmodeller
+  prompts.ts          promptmallar
+  resources.ts        resurser (kodlistor)
+  tools/
+    shared.ts             defineTool och gemensamma parametrar
+    syllabus.ts           Syllabus API
+    planned-educations.ts Planned Educations API v4
+    school-registry.ts    Skolenhetsregistret v2
+    health.ts             health_check
+tests/                enhetstester (Vitest)
+scripts/              röktest och dokumentationsgenerator
 ```
 
-**Commit types:**
-- `feat:` - Ny feature
-- `fix:` - Buggfix
-- `docs:` - Dokumentation
-- `refactor:` - Kod-refactoring
-- `test:` - Lägg till eller uppdatera tester
-- `chore:` - Maintenance tasks
+## Lägga till eller ändra ett verktyg
 
-### 4. Push och Skapa Pull Request
+1. **Utgå från Skolverkets specifikation.** Varje parameter ska finnas i API:ets OpenAPI-specifikation. Gissa aldrig parameternamn; det var huvudorsaken till felen i version 2.
+   - Syllabus: <https://api.skolverket.se/syllabus/swagger-ui/index.html>
+   - Planned Educations: <https://api.skolverket.se/planned-educations/swagger-ui/index.html>
+   - Skolenhetsregistret: <https://api.skolverket.se/skolenhetsregistret/swagger-ui/index.html>
+2. **Registrera verktyget med `defineTool`** i rätt fil under `src/tools/`:
 
-```bash
-git push origin feature/din-feature-namn
-```
+   ```ts
+   defineTool(
+     server,
+     'get_example',
+     {
+       title: 'Kort titel',
+       description: 'Vad verktyget gör, när det ska användas och vad det returnerar.',
+       input: {
+         code: z.string().describe('Vad parametern betyder, med ett exempel.'),
+       },
+     },
+     async (args) => clean(await syllabus(`/example/${args.code}`)),
+   );
+   ```
 
-Gå till GitHub och skapa en Pull Request.
+   Returnera vanliga objekt. `defineTool` sköter JSON-serialisering, avkortning av stora svar och felhantering.
+3. **Skriv beskrivningar för modellen.** Beskriv vad verktyget ger, vilka koder som behövs och var de hämtas. Varje parameter ska ha en beskrivning; det kontrolleras av testerna.
+4. **Håll svaren små.** Sidindela listor med `paginate` och kör svaren genom `clean`.
+5. **Lägg till ett anrop i `scripts/smoke.mjs`.** Röktestet misslyckas om ett verktyg saknar anrop.
+6. **Kör `npm run build && npm test && npm run smoke && npm run docs:tools`** och checka in den uppdaterade `docs/TOOLS.md`.
 
-## 📋 Pull Request Guidelines
+Lägg hellre till en parameter i ett befintligt verktyg än ett nytt verktyg. Få och tydliga verktyg fungerar bättre för språkmodeller än många snarlika.
 
-### Checklista
+## Pull requests
 
-- [ ] Koden följer projektets kodstil
-- [ ] Commits följer Conventional Commits format
-- [ ] Dokumentation uppdaterad (om relevant)
-- [ ] Tester lagda till/uppdaterade (om relevant)
-- [ ] Build passerar (`npm run build`)
-- [ ] Ingen känslig information (API keys, lösenord) i koden
+- Skapa en gren från `master` och beskriv vad ändringen löser.
+- CI kör bygge och tester på Node 20, 22 och 24 och kontrollerar att `docs/TOOLS.md` är aktuell.
+- Uppdatera `CHANGELOG.md` under en ny rubrik om ändringen märks för användare.
+- Commit-meddelanden följer gärna [Conventional Commits](https://www.conventionalcommits.org/), till exempel `fix: hantera tomt svar från statistik-API:et`.
 
-### PR Beskrivning
+## Rapportera fel
 
-Din PR bör innehålla:
-- **Vad:** Kort sammanfattning av ändringarna
-- **Varför:** Förklara varför denna ändring behövs
-- **Hur:** Beskriv din implementation approach
-- **Testing:** Hur du testat ändringarna
-- **Screenshots:** Om UI-ändringar
+Skapa ett [ärende](https://github.com/isakskogstad/Skolverket-MCP/issues) och ange vilken klient du använder (Claude Code, Codex eller annan), serverns version (`npx -y github:isakskogstad/Skolverket-MCP --version`), vilket verktyg som anropades och med vilka argument, samt felmeddelandet. Säkerhetsproblem rapporteras enligt [SECURITY.md](SECURITY.md).
 
-**Exempel:**
-
-```markdown
-## Vad
-Lägger till nytt verktyg för att söka betygsstatistik per kommun
-
-## Varför
-Användare behöver kunna analysera betygsdata geografiskt
-
-## Hur
-- Implementerar `search_grade_statistics` verktyg
-- Lägger till kommun-parameter i API-client
-- Uppdaterar dokumentation med exempel
-
-## Testing
-- Testat med Claude Code lokalt
-- Verifierat mot Skolverkets API
-- Lagt till unit tests
-
-## Related Issues
-Closes #42
-```
-
-## 🏗️ Projektstruktur
-
-```
-Skolverket-MCP/
-├── src/
-│   ├── index.ts              # MCP server entry point
-│   ├── config.ts             # Configuration
-│   ├── logger.ts             # Logging utilities
-│   ├── cache.ts              # Caching layer
-│   ├── api/                  # API clients
-│   │   ├── base-client.ts
-│   │   ├── syllabus-client.ts
-│   │   ├── school-units-client.ts
-│   │   └── planned-education-client.ts
-│   ├── tools/                # MCP tools
-│   │   ├── syllabus/
-│   │   ├── school-units/
-│   │   └── planned-education/
-│   └── types/                # TypeScript types
-├── docs/                     # Documentation
-├── public/                   # Static assets
-└── tests/                    # Tests (future)
-```
-
-## 🧪 Lägga Till Nya Verktyg
-
-Exempel på hur man lägger till ett nytt MCP-verktyg:
-
-```typescript
-// src/tools/syllabus/new-tool.ts
-import { zodToJsonSchema } from 'zod-to-json-schema';
-import { z } from 'zod';
-
-const NewToolSchema = z.object({
-  parameter: z.string().describe('Beskrivning av parameter'),
-});
-
-export const newTool = {
-  name: 'new_tool_name',
-  description: 'Beskrivning av vad verktyget gör',
-  inputSchema: zodToJsonSchema(NewToolSchema),
-};
-
-export async function handleNewTool(args: z.infer<typeof NewToolSchema>) {
-  // Implementation
-  const result = await apiClient.fetchData(args.parameter);
-
-  return {
-    content: [{
-      type: 'text',
-      text: JSON.stringify(result, null, 2)
-    }]
-  };
-}
-```
-
-## 📞 Kommunikation
-
-- **GitHub Issues:** Buggrapporter och feature requests
-- **GitHub Discussions:** Allmänna diskussioner och frågor
-- **Email:** isak.skogstad@me.com för privata meddelanden
-- **X/Twitter:** [@isakskogstad](https://x.com/isakskogstad)
-
-## 📜 Code of Conduct
-
-Vi förväntar oss att alla bidragsgivare:
-- Är respektfulla och inkluderande
-- Accepterar konstruktiv kritik
-- Fokuserar på vad som är bäst för communityt
-- Visar empati mot andra community-medlemmar
-
-## 🎓 Lär Dig Mer
-
-- [Model Context Protocol (MCP) Docs](https://modelcontextprotocol.io/)
-- [Skolverkets API Documentation](https://api.skolverket.se/)
-- [TypeScript Handbook](https://www.typescriptlang.org/docs/)
-
-## 🙏 Tack!
-
-Varje bidrag, stort som litet, hjälper till att göra Skolverket-MCP bättre för alla. Tack för att du är med och bidrar!
-
----
-
-**Frågor?** Öppna en [Discussion](https://github.com/isakskogstad/Skolverket-MCP/discussions) eller skicka ett mail!
+Alla som deltar förväntas följa [uppförandekoden](CODE_OF_CONDUCT.md).

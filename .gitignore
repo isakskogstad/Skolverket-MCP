@@ -1,6 +1,5 @@
 # Dependencies
 node_modules/
-# package-lock.json removed - needed for Docker builds
 
 # Build output
 dist/
@@ -45,5 +44,4 @@ coverage/
 
 # MCP Registry tokens
 .mcpregistry_*
-# Auto-generated API types
-src/types/generated/
+logs/

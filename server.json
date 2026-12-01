@@ -2,10 +2,20 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.isakskogstad/skolverket-mcp",
   "title": "Skolverket MCP",
-  "description": "MCP server for Skolverket's open APIs - Curriculum, School Units, and Adult Education",
+  "description": "Skolverkets öppna data: läroplaner, kurser, skolor, statistik, gymnasie- och vuxenutbildning.",
   "repository": {
     "url": "https://github.com/isakskogstad/Skolverket-MCP",
     "source": "github"
   },
-  "version": "2.7.0"
+  "version": "3.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "skolverket-mcp",
+      "version": "3.0.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
 }

@@ -5,6 +5,91 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-01
+
+Version 3 är en omskrivning från grunden. Servern i 2.x startade, men fungerade i praktiken inte i moderna MCP-klienter: verktygslistan innehöll ogiltiga scheman och många verktyg hade parametrar som Skolverkets API:er aldrig har haft. Den här versionen är byggd och testad mot API:ernas faktiska specifikationer.
+
+**Uppgraderar du från 2.x?** Verktygen har bytt namn, se [översättningstabellen](#migrering-från-2x) nedan. Ta bort den gamla servern i din klient och lägg till den på nytt enligt README.
+
+### Rättat
+
+- **Verktygen gick inte att ladda** ([#6](https://github.com/isakskogstad/Skolverket-MCP/issues/6)). Zod-objekt skickades ut som om de vore JSON Schema, för samtliga 87 verktyg och inte bara `health_check`. Klienter som validerar scheman avvisade hela listan, och övriga fick 118 kB intern Zod-data utan användbar parameterinformation. Verktygen registreras nu med MCP SDK:ns `registerTool`, som genererar korrekt JSON Schema och validerar anropen.
+- **Parametrar som inte finns hos Skolverket.** Filter som `municipality`, `county`, `status`, `schoolYear`, `surveyYear`, `subject`, `grade` och `subjectCode` skickades till endpoints som ignorerar eller saknar dem, så filtreringen hade ingen effekt. Alla parametrar är nu hämtade ur API:ernas OpenAPI-specifikationer.
+- **Tomma svar på grund av fel fältnamn.** `get_types_of_syllabus` och `get_study_path_codes` läste fält som inte finns i svaret och returnerade alltid tomma listor.
+- **Fel exempelkoder.** Dokumentationen hänvisade till läroplanerna `LGR11` och `GY11`, som inte finns i API:et. Rätt koder är till exempel `LGR22`, `LGY2025` och `GY2011`.
+- **Rikssnitt för gymnasiet** kräver programkod (`NA25`), vilket tidigare saknades och gav 404.
+- **Koordinatsökning** misslyckades eftersom API:et kräver minst fyra decimaler. Koordinater formateras nu korrekt.
+- **Tre olika versionsnummer** (2.1.3, 2.5.0 och 2.7.0) rapporterades på olika ställen. Versionen läses nu från `package.json`.
+- **Loggfiler skrevs i installationsmappen**, vilket kraschar när paketet ligger i en skrivskyddad katalog. Servern loggar nu enbart till stderr.
+- **README:n beskrev 41 verktyg** medan koden hade 87, och visade en märkning om publicering i MCP-registret trots att paketet varken finns där eller på npm.
+- **Två filer med samma namn** i `images/` (olika Unicode-normalisering) gjorde att repot inte gick att klona rent på macOS och Windows.
+
+### Ändrat
+
+- **87 verktyg har blivit 31.** Varianter per skolform och format har slagits ihop till verktyg med parametrar, till exempel ersätter `get_school_unit_statistics` med `typeOfSchooling` fem separata verktyg. Verktygslistan krymper från 118 kB till 40 kB, vilket sparar utrymme i modellens kontext.
+- **Planned Educations API v4 används genomgående** i stället för en blandning av v3 och v4.
+- **Skolenhetsregistret filtreras hos Skolverket** på kommun, skolform, status och huvudman, i stället för att ladda ner hela registret (cirka 1 MB) och filtrera lokalt.
+- **Svaren är anpassade för språkmodeller.** HTML i styrdokumenten görs om till ren text, HAL-länkar och tomma fält tas bort, och stora listor sidindelas med `limit`/`offset`. Svar över 60 000 tecken kortas av med ett tydligt besked.
+- **En gemensam serverdefinition** för stdio och HTTP. Tidigare fanns tre separata implementationer med olika uppsättningar verktyg.
+- **HTTP-läget** använder Streamable HTTP i tillståndslöst läge, binder till `127.0.0.1` som standard och har skydd mot DNS-rebinding. Den äldre SSE-servern och den inbäddade dokumentationssidan är borttagna.
+- **Färre beroenden.** `axios`, `axios-retry`, `p-limit`, `uuid` och `winston` är ersatta av Nodes inbyggda `fetch` och cirka 150 rader egen kod. Kvar är MCP SDK, Zod, Express och cors.
+- **Uppdaterade beroenden:** MCP SDK 1.20 → 1.32, Zod 3 → 4, Vitest 4 → 5. `npm audit` visar 0 sårbarheter (tidigare 21, varav 3 kritiska).
+- **Node.js 20 eller senare** krävs (tidigare 18, som inte längre underhålls).
+- **Källkoden har krympt** från cirka 7 200 till cirka 1 700 rader.
+
+### Tillagt
+
+- **Fritextsökning** i ämnen, kurser, program och kodlistor. Syllabus API saknar egen sökning, så servern filtrerar på namn och kod.
+- **Stöd för Gy25.** Beskrivningar och instruktioner förklarar skillnaden mellan Gy11 (`NA`, `MATMAT01c`) och Gy25 (`NA25`, ämnen med nivåer).
+- **Nya verktyg för Skolenhetsregistret:** `search_organizers`, `get_organizer`, `search_education_providers` och `search_contracts`.
+- **`get_secondary_school_admission`:** antagningspoäng och elevantal för flera skolor och program i ett anrop.
+- **`get_curriculum` med innehållsförteckning,** så att en läroplan kan läsas avsnitt för avsnitt.
+- **Sökning nära en plats** i `search_school_units` och `search_education_events`.
+- **Serverinstruktioner** som förklarar arbetsgången för modellen: sök först, hämta sedan, och hur koder slås upp.
+- **Verktygsannotationer** (`readOnlyHint` med flera), så att klienter vet att verktygen bara läser data.
+- **Installation med ett kommando:** `npx -y github:isakskogstad/Skolverket-MCP`.
+- **Flaggorna `--http`, `--version` och `--help`.**
+- **Tester:** enhetstester utan nätverk, bland annat ett regressionstest för #6, och `npm run smoke` som anropar samtliga verktyg mot Skolverkets riktiga API:er.
+- **CI:** bygge och tester på Node 20, 22 och 24 vid varje ändring, samt ett veckovis röktest som upptäcker om Skolverket ändrar sina API:er.
+- **`docs/TOOLS.md`** genereras från koden, och ett test säkerställer att dokumentationen stämmer med verktygen.
+- **`Dockerfile`** för drift i HTTP-läge.
+- **Ny README** med stegvisa instruktioner för Claude Code och Codex.
+
+### Borttaget
+
+- Stödet för API-nyckel (`SKOLVERKET_API_KEY`) och mock-läget (`SKOLVERKET_ENABLE_MOCK`). API:erna är öppna, och mock-läget var aldrig implementerat.
+- Det nattliga arbetsflödet för typgenerering, vars tester inte kontrollerade något.
+- `REFACTOR_PROPOSAL.md`, inaktuella filer i `docs/` och `public/`.
+
+### Migrering från 2.x
+
+| Verktyg i 2.x | Verktyg i 3.0 |
+| --- | --- |
+| `search_subjects`, `search_courses`, `search_programs` | Samma namn, nu med `query` för fritext |
+| `get_subject_details`, `get_course_details`, `get_program_details`, `get_curriculum_details` | `get_subject`, `get_course`, `get_program`, `get_curriculum` |
+| `get_subject_versions`, `get_course_versions`, `get_program_versions`, `get_curriculum_versions` | `get_syllabus_versions` med `type` |
+| `search_curriculums` | `list_curriculums` |
+| `get_school_types`, `get_types_of_syllabus`, `get_subject_and_course_codes`, `get_study_path_codes` | `get_syllabus_reference_data` med `kind` |
+| `search_school_units`, `get_school_units_by_status`, `search_school_units_by_name` (Skolenhetsregistret) | `search_school_registry` |
+| `get_school_unit_details` (Skolenhetsregistret) | `get_school_registry_unit` |
+| `search_school_units_v4`, `search_compact_school_units_v4` | `search_school_units` |
+| `get_school_unit_details_v4` | `get_school_unit` |
+| `get_school_unit_statistics_fsk/gr/gran/gy/gyan`, `get_school_unit_statistics_links` | `get_school_unit_statistics` med `typeOfSchooling` |
+| `get_school_unit_survey_nested/flat` och de nio enkätverktygen per målgrupp | `get_school_unit_survey` med `survey` |
+| `get_school_unit_documents`, `get_school_unit_documents_by_type` | `get_school_unit_documents` |
+| `get_school_unit_education_events`, `..._compact_...`, `..._by_study_path` | `get_school_unit_education_events` |
+| `search_education_events`, `search_education_events_v4`, `search_compact_education_events_v4`, `count_education_events_v4` | `search_education_events` (`countOnly` för antal) |
+| `get_secondary_school_units_v4` | `get_secondary_school_admission` |
+| `get_national_statistics`, `get_national_statistics_*`, `get_program_statistics*` | `get_national_statistics` |
+| `get_salsa_statistics`, `get_salsa_statistics_gr/gran`, `get_all_schools_salsa_statistics`, `get_school_unit_salsa_statistics` | `get_salsa_statistics` |
+| `search_adult_education`, `filter_adult_education_by_distance`, `filter_adult_education_by_pace`, `count_adult_education_events_v4` | `search_adult_education` (`countOnly` för antal) |
+| `get_adult_education_details` | `get_adult_education_event` |
+| `calculate_distance_from_school_unit` | `calculate_distance_to_school_unit` |
+| `get_education_areas`, `get_directions`, `get_adult_education_areas_v4` och alla `get_*_v4`-stödverktyg | `get_education_reference_data` med `kind` |
+| `get_api_info`, `get_api_info_v4` | `health_check` |
+
+Promptmallarna heter nu `analysera_kurs`, `jamfor_skolor`, `hitta_gymnasieutbildning`, `hitta_vuxenutbildning` och `planera_undervisning`.
+
 ## [2.7.0] - 2025-01-23
 
 ### Added - Utökad Planned Educations funktionalitet (+13 verktyg)

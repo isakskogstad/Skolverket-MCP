@@ -1,98 +1,63 @@
 /**
- * Centraliserad konfiguration för Skolverket MCP Server
- * Läser från miljövariabler med sane defaults
+ * Runtime configuration, read once from environment variables.
+ * Every setting has a default that works against Skolverket's public APIs.
  */
 
-export interface SkolverketConfig {
-  // API URLs
-  syllabusApiBaseUrl: string;
-  schoolUnitsApiBaseUrl: string;
-  plannedEducationApiBaseUrl: string;
+import { createRequire } from "node:module";
 
-  // Authentication
-  apiKey?: string;
-  authHeader?: string;
+const pkg = createRequire(import.meta.url)("../package.json") as {
+  name: string;
+  version: string;
+};
 
-  // HTTP Client
-  timeout: number;
-  maxRetries: number;
-  retryDelay: number;
-  maxConcurrent: number;
+export const SERVER_NAME = pkg.name;
+export const SERVER_VERSION = pkg.version;
 
-  // Features
-  enableMockMode: boolean;
-  enableCache: boolean;
-
-  // Logging
-  logLevel: string;
+function int(name: string, fallback: number, min = 0): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= min ? parsed : fallback;
 }
 
-function parseBoolean(value: string | undefined, defaultValue: boolean): boolean {
-  if (value === undefined) return defaultValue;
-  return value.toLowerCase() === 'true' || value === '1';
+function bool(name: string, fallback: boolean): boolean {
+  const raw = process.env[name]?.trim().toLowerCase();
+  if (!raw) return fallback;
+  return raw === "true" || raw === "1";
 }
 
-function parseNumber(value: string | undefined, defaultValue: number): number {
-  if (value === undefined) return defaultValue;
-  const parsed = parseInt(value, 10);
-  return isNaN(parsed) ? defaultValue : parsed;
+function url(name: string, fallback: string): string {
+  return (process.env[name]?.trim() || fallback).replace(/\/+$/, "");
 }
 
-/**
- * Läs konfiguration från miljövariabler
- */
-export function loadConfig(): SkolverketConfig {
-  return {
-    // API URLs - kan överridas för testning
-    syllabusApiBaseUrl: process.env.SKOLVERKET_SYLLABUS_API_URL || 'https://api.skolverket.se/syllabus',
-    // Skolenhetsregistret är ett separat API med egen base URL (v2 active sedan 2024-12-13)
-    schoolUnitsApiBaseUrl: process.env.SKOLVERKET_SCHOOL_UNITS_API_URL || 'https://api.skolverket.se/skolenhetsregistret',
-    plannedEducationApiBaseUrl: process.env.SKOLVERKET_PLANNED_EDUCATION_API_URL || 'https://api.skolverket.se/planned-educations',
+export const config = {
+  syllabusBaseUrl: url(
+    "SKOLVERKET_SYLLABUS_API_URL",
+    "https://api.skolverket.se/syllabus",
+  ),
+  schoolRegistryBaseUrl: url(
+    "SKOLVERKET_SCHOOL_UNITS_API_URL",
+    "https://api.skolverket.se/skolenhetsregistret",
+  ),
+  plannedEducationsBaseUrl: url(
+    "SKOLVERKET_PLANNED_EDUCATION_API_URL",
+    "https://api.skolverket.se/planned-educations",
+  ),
 
-    // Authentication
-    apiKey: process.env.SKOLVERKET_API_KEY,
-    authHeader: process.env.SKOLVERKET_AUTH_HEADER || 'Authorization',
+  timeoutMs: int("SKOLVERKET_API_TIMEOUT_MS", 30_000, 1),
+  maxRetries: int("SKOLVERKET_MAX_RETRIES", 2),
+  retryDelayMs: int("SKOLVERKET_RETRY_DELAY_MS", 500),
+  maxConcurrent: int("SKOLVERKET_CONCURRENCY", 5, 1),
 
-    // HTTP Client
-    timeout: parseNumber(process.env.SKOLVERKET_API_TIMEOUT_MS, 30000),
-    maxRetries: parseNumber(process.env.SKOLVERKET_MAX_RETRIES, 3),
-    retryDelay: parseNumber(process.env.SKOLVERKET_RETRY_DELAY_MS, 1000),
-    maxConcurrent: parseNumber(process.env.SKOLVERKET_CONCURRENCY, 5),
+  cacheEnabled: bool("SKOLVERKET_ENABLE_CACHE", true),
+  /** Default lifetime for cached GET responses. */
+  cacheTtlMs: int("SKOLVERKET_CACHE_TTL_MS", 10 * 60_000),
 
-    // Features
-    enableMockMode: parseBoolean(process.env.SKOLVERKET_ENABLE_MOCK, false),
-    enableCache: parseBoolean(process.env.SKOLVERKET_ENABLE_CACHE, true),
+  /** Upper bound on the text returned by a single tool call. */
+  maxResponseChars: int("SKOLVERKET_MAX_RESPONSE_CHARS", 60_000, 1_000),
 
-    // Logging
-    logLevel: process.env.LOG_LEVEL || 'info',
-  };
-}
+  logLevel: (process.env.LOG_LEVEL || "info").toLowerCase(),
+  userAgent: `${SERVER_NAME}/${SERVER_VERSION} (+https://github.com/isakskogstad/Skolverket-MCP)`,
+};
 
-// Export singleton config instance
-export const config = loadConfig();
-
-// Log konfiguration vid start (utan känslig info)
-import { log } from './logger.js';
-
-log.info('Skolverket MCP Configuration loaded', {
-  syllabusApiBaseUrl: config.syllabusApiBaseUrl,
-  schoolUnitsApiBaseUrl: config.schoolUnitsApiBaseUrl,
-  plannedEducationApiBaseUrl: config.plannedEducationApiBaseUrl,
-  hasApiKey: !!config.apiKey,
-  timeout: config.timeout,
-  maxRetries: config.maxRetries,
-  maxConcurrent: config.maxConcurrent,
-  enableMockMode: config.enableMockMode,
-  enableCache: config.enableCache,
-  logLevel: config.logLevel,
-});
-
-// Varna om mock mode är aktiverat
-if (config.enableMockMode) {
-  log.warn('⚠️  Mock mode is ENABLED - using fixtures instead of real API calls');
-}
-
-// Varna om API-nyckel saknas (om Skolverket skulle kräva det)
-if (!config.apiKey && process.env.SKOLVERKET_REQUIRE_API_KEY === 'true') {
-  log.warn('⚠️  API key is not configured but may be required');
-}
+export type Config = typeof config;
