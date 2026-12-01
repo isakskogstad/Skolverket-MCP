@@ -21,23 +21,82 @@ Ingen API-nyckel och inget konto behövs. Servern läser bara data, den ändrar 
 
 ## Innehåll
 
-- [Kom igång på två minuter](#kom-igång-på-två-minuter)
+- [Snabbast: anslut direkt, utan installation](#snabbast-anslut-direkt-utan-installation)
   - [Claude Code](#claude-code)
   - [Codex](#codex)
-  - [Claude Desktop](#claude-desktop)
-  - [Cursor, VS Code och andra klienter](#cursor-vs-code-och-andra-klienter)
+  - [Claude (webb, dator och mobil)](#claude-webb-dator-och-mobil)
+  - [ChatGPT](#chatgpt)
+- [Kör servern på din egen dator](#kör-servern-på-din-egen-dator)
 - [Prova att det fungerar](#prova-att-det-fungerar)
 - [Vad kan servern göra?](#vad-kan-servern-göra)
 - [Exempel på frågor](#exempel-på-frågor)
 - [Alternativ installation från källkod](#alternativ-installation-från-källkod)
-- [Fjärrserver för ChatGPT och Claude](#fjärrserver-för-chatgpt-och-claude)
+- [Egen fjärrserver och HTTP-läge](#egen-fjärrserver-och-http-läge)
 - [Inställningar](#inställningar)
 - [Felsökning](#felsökning)
 - [Utveckling](#utveckling)
 
 ---
 
-## Kom igång på två minuter
+## Snabbast: anslut direkt, utan installation
+
+Det finns en publik server som du ansluter till med en webbadress. Du behöver inte installera något och inget konto krävs:
+
+```text
+https://skolverket-mcp-free.onrender.com/mcp
+```
+
+Välj ditt verktyg nedan.
+
+### Claude Code
+
+Kör i terminalen:
+
+```bash
+claude mcp add --transport http --scope user skolverket https://skolverket-mcp-free.onrender.com/mcp
+```
+
+Kontrollera med `claude mcp list`. Starta sedan `claude` och ställ en fråga, till exempel _"Vilka betygskriterier gäller för Matematik 1c?"_
+
+### Codex
+
+Kör i terminalen:
+
+```bash
+codex mcp add skolverket --url https://skolverket-mcp-free.onrender.com/mcp
+```
+
+Kontrollera med `codex mcp list`, eller skriv `/mcp` inne i Codex. Inställningen delas mellan Codex CLI, IDE-tillägget och skrivbordsappen.
+
+### Claude (webb, dator och mobil)
+
+1. Öppna **Customize → Connectors** (på webben eller i datorappen).
+2. Välj **+ Add** och sedan **Add custom connector**.
+3. Ange ett namn, till exempel _Skolverket_, och adressen ovan.
+4. Välj **No sign in** under autentisering och klicka på **Add**.
+5. Aktivera anslutningen i en chatt via **+** och **Connectors**.
+
+Egna anslutningar finns på alla planer. Gratisplanen tillåter en. I Team och Enterprise lägger en ägare till anslutningen under organisationens inställningar.
+
+### ChatGPT
+
+1. Öppna [chatgpt.com/plugins](https://chatgpt.com/plugins) i webbläsaren.
+2. Klicka på plusknappen och välj **Add custom MCP server**.
+3. Ange ett namn och adressen ovan som **Server URL**.
+4. Välj **No authentication**, godkänn varningen och skapa.
+5. Använd servern i en chatt genom att skriva `@` och välja den.
+
+Vilka planer som får lägga till egna MCP-servrar varierar och ändras över tid. I skrivande stund gäller det främst Business, Enterprise och Edu, och i begränsad form Pro. Se [OpenAI:s hjälpsida](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta) för aktuella villkor.
+
+Menyerna i båda apparna byter namn ibland. Leta efter _connectors_, _apps_ eller _MCP_ i inställningarna om stegen inte stämmer exakt.
+
+> **Bra att veta om den publika servern:** Den körs på en kostnadsfri nivå och somnar efter 15 minuter utan trafik. Första frågan efter en paus kan därför ta upp till en minut, eller misslyckas en gång. Försök då igen. Använder du Skolverket MCP ofta är det bättre att [köra servern på din egen dator](#kör-servern-på-din-egen-dator) eller [starta en egen fjärrserver](#starta-en-egen-fjärrserver).
+
+---
+
+## Kör servern på din egen dator
+
+Med en lokal server slipper du väntetiden när den publika servern har somnat, och du är inte beroende av att den är uppe. Det fungerar i Claude Code, Codex, Claude Desktop, Cursor och andra verktyg som kan starta program på din dator. Chattapparna ChatGPT och Claude på webben kan inte det; använd [webbadressen ovan](#snabbast-anslut-direkt-utan-installation) för dem.
 
 ### Steg 1: Kontrollera att du har Node.js
 
@@ -55,7 +114,7 @@ Välj det verktyg du använder. Du behöver inte ladda ner något själv: komman
 
 > **Bra att veta:** Första starten tar en halv minut eftersom servern laddas ner och byggs. Därefter går det på någon sekund.
 
-### Claude Code
+### Claude Code (lokalt)
 
 **1. Lägg till servern.** Kör i terminalen (inte inne i en Claude Code-session):
 
@@ -117,7 +176,7 @@ Har du en äldre version (2.x) installerad tar du bort den först och lägger se
 
 </details>
 
-### Codex
+### Codex (lokalt)
 
 Codex CLI, Codex i IDE:n och skrivbordsappen delar samma inställningsfil, `~/.codex/config.toml`. Lägger du till servern på ett ställe fungerar den alltså överallt.
 
@@ -196,6 +255,8 @@ I klienter som använder JSON ser det oftast ut så här:
   }
 }
 ```
+
+---
 
 ---
 
@@ -317,50 +378,9 @@ Uppdatera senare med `git pull && npm install && npm run build`.
 
 ---
 
-## Fjärrserver för ChatGPT och Claude
+---
 
-Chattapparna ChatGPT och Claude (webb, dator och mobil) kan inte starta program på din dator. De ansluter i stället till en MCP-server via en webbadress.
-
-### Steg 1: Kopiera adressen
-
-Det finns en publik server som du kan använda direkt, utan konto och utan installation:
-
-```text
-https://skolverket-mcp-free.onrender.com/mcp
-```
-
-> **Bra att veta:** Servern körs på en kostnadsfri nivå och somnar efter 15 minuter utan trafik. Första frågan efter en paus kan därför ta upp till en minut, eller misslyckas en gång. Försök då igen. Vill du ha en egen server finns instruktioner [längre ner](#starta-en-egen-fjärrserver).
-
-### Steg 2: Anslut i Claude
-
-1. Öppna **Customize → Connectors** (på webben eller i datorappen).
-2. Välj **+ Add** och sedan **Add custom connector**.
-3. Ange ett namn, till exempel _Skolverket_, och adressen ovan.
-4. Välj **No sign in** under autentisering och klicka på **Add**.
-5. Aktivera anslutningen i en chatt via **+** och **Connectors**.
-
-Egna anslutningar finns på alla planer. Gratisplanen tillåter en. I Team och Enterprise lägger en ägare till anslutningen under organisationens inställningar.
-
-### Steg 3: Anslut i ChatGPT
-
-1. Öppna [chatgpt.com/plugins](https://chatgpt.com/plugins) i webbläsaren.
-2. Klicka på plusknappen och välj **Add custom MCP server**.
-3. Ange ett namn och adressen ovan som **Server URL**.
-4. Välj **No authentication**, godkänn varningen och skapa.
-5. Använd servern i en chatt genom att skriva `@` och välja den.
-
-Vilka planer som får lägga till egna MCP-servrar varierar och ändras över tid. I skrivande stund gäller det främst Business, Enterprise och Edu, och i begränsad form Pro. Se [OpenAI:s hjälpsida](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta) för aktuella villkor.
-
-Menyerna i båda apparna byter namn ibland. Leta efter _connectors_, _apps_ eller _MCP_ i inställningarna om stegen inte stämmer exakt.
-
-### Fjärrservern i Claude Code och Codex
-
-Samma adress fungerar där också, om du inte vill köra servern lokalt:
-
-```bash
-claude mcp add --transport http skolverket https://skolverket-mcp-free.onrender.com/mcp
-codex mcp add skolverket --url https://skolverket-mcp-free.onrender.com/mcp
-```
+## Egen fjärrserver och HTTP-läge
 
 ### Starta en egen fjärrserver
 
@@ -391,6 +411,8 @@ docker run -p 3000:3000 skolverket-mcp
 ```
 
 Servern har ingen inloggning, eftersom den bara lämnar ut offentlig data. Publicerar du den på internet bör du sätta `RATE_LIMIT_PER_MINUTE` (blueprinten för Render gör det åt dig).
+
+---
 
 ---
 
