@@ -319,26 +319,23 @@ Uppdatera senare med `git pull && npm install && npm run build`.
 
 ## Fjärrserver för ChatGPT och Claude
 
-Chattapparna ChatGPT och Claude (webb, dator och mobil) kan inte starta program på din dator. De ansluter i stället till en MCP-server via en webbadress. Servern kan köras så, och det går att göra kostnadsfritt på [Render](https://render.com/).
+Chattapparna ChatGPT och Claude (webb, dator och mobil) kan inte starta program på din dator. De ansluter i stället till en MCP-server via en webbadress.
 
-### Steg 1: Starta en egen server på Render
+### Steg 1: Kopiera adressen
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/isakskogstad/Skolverket-MCP)
+Det finns en publik server som du kan använda direkt, utan konto och utan installation:
 
-1. Klicka på knappen och logga in på Render (gratiskonto räcker).
-2. Render läser filen [`render.yaml`](render.yaml) i repot och föreslår tjänsten `skolverket-mcp` på den kostnadsfria nivån. Godkänn.
-3. Vänta några minuter medan tjänsten byggs. Du får sedan en adress som `https://skolverket-mcp-xxxx.onrender.com`.
-4. Din MCP-adress är den adressen med `/mcp` på slutet, till exempel `https://skolverket-mcp-xxxx.onrender.com/mcp`.
+```text
+https://skolverket-mcp-free.onrender.com/mcp
+```
 
-Kontrollera att det fungerar genom att öppna `https://skolverket-mcp-xxxx.onrender.com/health` i webbläsaren. Du ska se `"status":"ok"`.
-
-> **Bra att veta om gratisnivån:** Tjänsten somnar efter 15 minuter utan trafik. Första frågan efter en paus kan därför ta upp till en minut, eller misslyckas en gång. Försök då igen.
+> **Bra att veta:** Servern körs på en kostnadsfri nivå och somnar efter 15 minuter utan trafik. Första frågan efter en paus kan därför ta upp till en minut, eller misslyckas en gång. Försök då igen. Vill du ha en egen server finns instruktioner [längre ner](#starta-en-egen-fjärrserver).
 
 ### Steg 2: Anslut i Claude
 
 1. Öppna **Customize → Connectors** (på webben eller i datorappen).
 2. Välj **+ Add** och sedan **Add custom connector**.
-3. Ange ett namn, till exempel _Skolverket_, och din MCP-adress.
+3. Ange ett namn, till exempel _Skolverket_, och adressen ovan.
 4. Välj **No sign in** under autentisering och klicka på **Add**.
 5. Aktivera anslutningen i en chatt via **+** och **Connectors**.
 
@@ -348,7 +345,7 @@ Egna anslutningar finns på alla planer. Gratisplanen tillåter en. I Team och E
 
 1. Öppna [chatgpt.com/plugins](https://chatgpt.com/plugins) i webbläsaren.
 2. Klicka på plusknappen och välj **Add custom MCP server**.
-3. Ange ett namn och din MCP-adress som **Server URL**.
+3. Ange ett namn och adressen ovan som **Server URL**.
 4. Välj **No authentication**, godkänn varningen och skapa.
 5. Använd servern i en chatt genom att skriva `@` och välja den.
 
@@ -361,9 +358,20 @@ Menyerna i båda apparna byter namn ibland. Leta efter _connectors_, _apps_ elle
 Samma adress fungerar där också, om du inte vill köra servern lokalt:
 
 ```bash
-claude mcp add --transport http skolverket https://skolverket-mcp-xxxx.onrender.com/mcp
-codex mcp add skolverket --url https://skolverket-mcp-xxxx.onrender.com/mcp
+claude mcp add --transport http skolverket https://skolverket-mcp-free.onrender.com/mcp
+codex mcp add skolverket --url https://skolverket-mcp-free.onrender.com/mcp
 ```
+
+### Starta en egen fjärrserver
+
+Vill du inte dela den publika servern med andra kan du starta en egen, kostnadsfritt, på [Render](https://render.com/):
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/isakskogstad/Skolverket-MCP)
+
+1. Klicka på knappen och logga in på Render (gratiskonto räcker).
+2. Render läser filen [`render.yaml`](render.yaml) i repot och föreslår en tjänst på den kostnadsfria nivån. Godkänn.
+3. Vänta några minuter medan tjänsten byggs. Du får sedan en egen adress som slutar på `.onrender.com`.
+4. Din MCP-adress är den adressen med `/mcp` på slutet. Kontrollera att den fungerar genom att öppna adressen med `/health` på slutet; du ska se `"status":"ok"`.
 
 ### Köra HTTP-servern själv
 
