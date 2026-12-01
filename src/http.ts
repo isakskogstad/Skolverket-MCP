@@ -8,6 +8,8 @@
  *   HOST           Interface to bind (default 127.0.0.1; use 0.0.0.0 in containers)
  *   ALLOWED_HOSTS  Comma-separated Host header allowlist when binding publicly
  *   CORS_ORIGIN    Allowed browser origin(s), comma-separated, or * (default: none)
+ *   RATE_LIMIT_PER_MINUTE  Max MCP requests per client IP and minute (default 0 = unlimited)
+ *   TRUST_PROXY    Number of reverse proxies in front of the server (default 0)
  */
 
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
@@ -24,12 +26,45 @@ const list = (value: string | undefined) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+/** Fixed-window limiter per client IP; enough to keep a public instance from being abused. */
+function rateLimiter(limit: number) {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of hits) if (entry.resetAt <= now) hits.delete(key);
+  }, 60_000).unref();
+
+  return (req: Request, res: Response, next: () => void) => {
+    const key = req.ip ?? 'unknown';
+    const now = Date.now();
+    let entry = hits.get(key);
+    if (!entry || entry.resetAt <= now) {
+      entry = { count: 0, resetAt: now + 60_000 };
+      hits.set(key, entry);
+    }
+    if (++entry.count > limit) {
+      res
+        .status(429)
+        .set('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)))
+        .json({ jsonrpc: '2.0', error: { code: -32000, message: 'Too many requests. Try again shortly.' }, id: null });
+      return;
+    }
+    next();
+  };
+}
+
 export function createHttpApp() {
   const host = process.env.HOST?.trim() || "127.0.0.1";
   const app = createMcpExpressApp({
     host,
     allowedHosts: list(process.env.ALLOWED_HOSTS),
   });
+
+  const trustProxy = Number.parseInt(process.env.TRUST_PROXY || '0', 10);
+  if (trustProxy > 0) app.set('trust proxy', trustProxy);
+
+  const rateLimit = Number.parseInt(process.env.RATE_LIMIT_PER_MINUTE || '0', 10);
+  if (rateLimit > 0) app.use('/mcp', rateLimiter(rateLimit));
 
   const origins = list(process.env.CORS_ORIGIN);
   if (origins?.length) {

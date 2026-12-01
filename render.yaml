@@ -1,0 +1,25 @@
+# Render Blueprint: runs Skolverket MCP as a remote server (Streamable HTTP)
+# on Render's free plan. Deploy with the button in the README, or in the
+# Render dashboard: New > Blueprint > pick this repository.
+#
+# Free instances sleep after 15 minutes without traffic, so the first request
+# after a pause takes up to a minute while the service wakes up.
+
+services:
+  - type: web
+    name: skolverket-mcp
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "120"
+      - key: LOG_LEVEL
+        value: info

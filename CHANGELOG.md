@@ -53,6 +53,7 @@ Version 3 är en omskrivning från grunden. Servern i 2.x startade, men fungerad
 - **CI:** bygge och tester på Node 20, 22 och 24 vid varje ändring, samt ett veckovis röktest som upptäcker om Skolverket ändrar sina API:er.
 - **`docs/TOOLS.md`** genereras från koden, och ett test säkerställer att dokumentationen stämmer med verktygen.
 - **`Dockerfile`** för drift i HTTP-läge.
+- **`render.yaml`** för drift som fjärrserver på Renders kostnadsfria nivå, med valfri begränsning av anropstakten (`RATE_LIMIT_PER_MINUTE`).
 - **Ny README** med stegvisa instruktioner för Claude Code och Codex.
 
 ### Borttaget

@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-orange)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2020-brightgreen)](https://nodejs.org/)
 
-Ge din AI-assistent direkt tillgång till Skolverkets öppna data. Skolverket MCP är en [MCP-server](https://modelcontextprotocol.io/) som låter Claude Code, Codex, Claude Desktop och andra AI-verktyg slå upp läroplaner, kurser, skolor, statistik och utbildningar direkt hos Skolverket, i stället för att gissa.
+Ge din AI-assistent direkt tillgång till Skolverkets öppna data. Skolverket MCP är en [MCP-server](https://modelcontextprotocol.io/) som låter Claude Code, Codex, Claude, ChatGPT och andra AI-verktyg slå upp läroplaner, kurser, skolor, statistik och utbildningar direkt hos Skolverket, i stället för att gissa.
 
 Du kan till exempel fråga:
 
@@ -30,7 +30,7 @@ Ingen API-nyckel och inget konto behövs. Servern läser bara data, den ändrar 
 - [Vad kan servern göra?](#vad-kan-servern-göra)
 - [Exempel på frågor](#exempel-på-frågor)
 - [Alternativ installation från källkod](#alternativ-installation-från-källkod)
-- [Köra som HTTP-server](#köra-som-http-server)
+- [Fjärrserver för ChatGPT och Claude](#fjärrserver-för-chatgpt-och-claude)
 - [Inställningar](#inställningar)
 - [Felsökning](#felsökning)
 - [Utveckling](#utveckling)
@@ -317,9 +317,57 @@ Uppdatera senare med `git pull && npm install && npm run build`.
 
 ---
 
-## Köra som HTTP-server
+## Fjärrserver för ChatGPT och Claude
 
-Servern kan också köras över HTTP (Streamable HTTP), till exempel för att dela den i en organisation eller ansluta klienter som bara stöder fjärrservrar.
+Chattapparna ChatGPT och Claude (webb, dator och mobil) kan inte starta program på din dator. De ansluter i stället till en MCP-server via en webbadress. Servern kan köras så, och det går att göra kostnadsfritt på [Render](https://render.com/).
+
+### Steg 1: Starta en egen server på Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/isakskogstad/Skolverket-MCP)
+
+1. Klicka på knappen och logga in på Render (gratiskonto räcker).
+2. Render läser filen [`render.yaml`](render.yaml) i repot och föreslår tjänsten `skolverket-mcp` på den kostnadsfria nivån. Godkänn.
+3. Vänta några minuter medan tjänsten byggs. Du får sedan en adress som `https://skolverket-mcp-xxxx.onrender.com`.
+4. Din MCP-adress är den adressen med `/mcp` på slutet, till exempel `https://skolverket-mcp-xxxx.onrender.com/mcp`.
+
+Kontrollera att det fungerar genom att öppna `https://skolverket-mcp-xxxx.onrender.com/health` i webbläsaren. Du ska se `"status":"ok"`.
+
+> **Bra att veta om gratisnivån:** Tjänsten somnar efter 15 minuter utan trafik. Första frågan efter en paus kan därför ta upp till en minut, eller misslyckas en gång. Försök då igen.
+
+### Steg 2: Anslut i Claude
+
+1. Öppna **Customize → Connectors** (på webben eller i datorappen).
+2. Välj **+ Add** och sedan **Add custom connector**.
+3. Ange ett namn, till exempel _Skolverket_, och din MCP-adress.
+4. Välj **No sign in** under autentisering och klicka på **Add**.
+5. Aktivera anslutningen i en chatt via **+** och **Connectors**.
+
+Egna anslutningar finns på alla planer. Gratisplanen tillåter en. I Team och Enterprise lägger en ägare till anslutningen under organisationens inställningar.
+
+### Steg 3: Anslut i ChatGPT
+
+1. Öppna [chatgpt.com/plugins](https://chatgpt.com/plugins) i webbläsaren.
+2. Klicka på plusknappen och välj **Add custom MCP server**.
+3. Ange ett namn och din MCP-adress som **Server URL**.
+4. Välj **No authentication**, godkänn varningen och skapa.
+5. Använd servern i en chatt genom att skriva `@` och välja den.
+
+Vilka planer som får lägga till egna MCP-servrar varierar och ändras över tid. I skrivande stund gäller det främst Business, Enterprise och Edu, och i begränsad form Pro. Se [OpenAI:s hjälpsida](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta) för aktuella villkor.
+
+Menyerna i båda apparna byter namn ibland. Leta efter _connectors_, _apps_ eller _MCP_ i inställningarna om stegen inte stämmer exakt.
+
+### Fjärrservern i Claude Code och Codex
+
+Samma adress fungerar där också, om du inte vill köra servern lokalt:
+
+```bash
+claude mcp add --transport http skolverket https://skolverket-mcp-xxxx.onrender.com/mcp
+codex mcp add skolverket --url https://skolverket-mcp-xxxx.onrender.com/mcp
+```
+
+### Köra HTTP-servern själv
+
+Du kan också starta HTTP-läget på en egen dator eller server:
 
 ```bash
 npx -y github:isakskogstad/Skolverket-MCP --http
@@ -327,24 +375,14 @@ npx -y github:isakskogstad/Skolverket-MCP --http
 npm run start:http
 ```
 
-Servern lyssnar då på `http://127.0.0.1:3000/mcp`. Anslut med:
-
-```bash
-# Claude Code
-claude mcp add --transport http skolverket http://127.0.0.1:3000/mcp
-
-# Codex
-codex mcp add skolverket --url http://127.0.0.1:3000/mcp
-```
-
-För drift i container finns en `Dockerfile`:
+Servern lyssnar då på `http://127.0.0.1:3000/mcp`. För drift i container finns en `Dockerfile`:
 
 ```bash
 docker build -t skolverket-mcp .
 docker run -p 3000:3000 skolverket-mcp
 ```
 
-Servern har ingen inbyggd inloggning. Den exponerar bara offentlig data, men lägg den bakom egen åtkomstkontroll om du publicerar den på internet, och ange `ALLOWED_HOSTS` med ditt domännamn.
+Servern har ingen inloggning, eftersom den bara lämnar ut offentlig data. Publicerar du den på internet bör du sätta `RATE_LIMIT_PER_MINUTE` (blueprinten för Render gör det åt dig).
 
 ---
 
@@ -363,6 +401,8 @@ Allt fungerar utan inställningar. Vid behov kan du styra servern med miljövari
 | `PORT`, `HOST`                  | `3000`, `127.0.0.1` | Endast HTTP-läge. Använd `HOST=0.0.0.0` i container                        |
 | `ALLOWED_HOSTS`                 | –                   | Endast HTTP-läge: tillåtna värdnamn, kommaseparerade                       |
 | `CORS_ORIGIN`                   | –                   | Endast HTTP-läge: tillåtna webbursprung, eller `*`                         |
+| `RATE_LIMIT_PER_MINUTE` | `0` | Endast HTTP-läge: max antal anrop per IP-adress och minut. `0` betyder ingen gräns |
+| `TRUST_PROXY` | `0` | Endast HTTP-läge: antal omvända proxyservrar framför servern, så att rätt IP-adress används |
 
 Så här anger du en miljövariabel:
 

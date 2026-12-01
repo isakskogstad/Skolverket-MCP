@@ -28,3 +28,21 @@ jobs:
         run: |
           npm run docs:tools
           git diff --exit-code docs/TOOLS.md
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t skolverket-mcp .
+      - name: Start the container the way Render does and call it
+        run: |
+          docker run -d --name mcp -p 10000:10000 -e PORT=10000 skolverket-mcp
+          for attempt in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:10000/health && break
+            sleep 1
+          done
+          curl -fsS -X POST http://127.0.0.1:10000/mcp \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -q '"search_school_units"'
+          docker logs mcp
